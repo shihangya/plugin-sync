@@ -164,6 +164,107 @@ export function apply(ctx, config) {
     return { ok: true, results };
   }
 
+  // --- background pull job (polled by the client) ---
+  const PULL_BUNDLE_TIMEOUT_MS = 10 * 60 * 1000; // per-bundle install timeout (10 min)
+  const pullState = { active: false, done: null, error: null, progress: [] };
+
+  function withTimeout(promise, ms, label) {
+    return Promise.race([
+      promise,
+      new Promise((_, reject) => setTimeout(() => reject(new Error(`${label} timed out after ${Math.round(ms / 1000)}s`)), ms)),
+    ]);
+  }
+
+  async function pullStart({ repo: repoOverride } = {}) {
+    if (pullState.active) return { ok: false, active: true };
+    pullState.active = true;
+    pullState.done = null;
+    pullState.error = null;
+    pullState.progress = [];
+
+    (async () => {
+      const pluginManager = ctx.get('pluginManager');
+      const results = [];
+      try {
+        const targetRepo = repoOverride || repo();
+        const token = await readToken();
+        if (!targetRepo) throw new Error('No repository configured.');
+        if (!token) throw new Error('Not logged in to GitHub. Sign in first.');
+
+        const raw = await gh.readFile(token, targetRepo, 'manifest.json', branch());
+        if (raw === null) throw new Error('No manifest.json in the repository. Push from another machine first.');
+
+        let manifest;
+        try { manifest = JSON.parse(raw); } catch { throw new Error('manifest.json is not valid JSON.'); }
+
+        const bundles = manifest.bundles || [];
+        for (let i = 0; i < bundles.length; i++) {
+          const b = bundles[i];
+          const spec = b.version ? `${b.name}@${b.version}` : b.name;
+          pullState.progress.push({ name: b.name, status: 'installing' });
+          try {
+            await withTimeout(pluginManager.installBundle(spec), PULL_BUNDLE_TIMEOUT_MS, `install ${b.name}`);
+            results.push({ name: b.name, status: 'installed' });
+            pullState.progress[pullState.progress.length - 1].status = 'installed';
+          } catch (e) {
+            const msg = String(e?.message || e);
+            results.push({ name: b.name, status: 'failed', error: msg });
+            pullState.progress[pullState.progress.length - 1].status = 'failed';
+            pullState.progress[pullState.progress.length - 1].error = msg;
+          }
+        }
+        pullState.done = { ok: true, results };
+      } catch (e) {
+        pullState.error = String(e?.message || e);
+      } finally {
+        pullState.active = false;
+      }
+    })();
+
+    return { ok: true, active: true };
+  }
+
+  function pullStatus() {
+    if (pullState.active) {
+      return { active: true, progress: pullState.progress };
+    }
+    if (pullState.done != null) {
+      return { active: false, done: true, results: pullState.done.results };
+    }
+    if (pullState.error != null) {
+      const err = pullState.error;
+      pullState.error = null; // consume once
+      return { active: false, done: false, error: err, progress: pullState.progress };
+    }
+    return { active: false };
+  }
+
+  // --- temporary publish helper: write source + README into the repo ---
+  const SOURCE_FILES = [
+    'README.md', 'index.js', 'client.js', 'cordis.patch.yml', 'icon.svg', 'package.json',
+    'lib/github.js', 'lib/manifest.js', 'lib/system-ca.pem',
+    'locale/en.json', 'locale/zh.json',
+    'docs/DETAIL.md', 'docs/preview.svg',
+  ];
+  async function publish({ repo: repoOverride } = {}) {
+    const targetRepo = repoOverride || repo();
+    const token = await readToken();
+    if (!targetRepo) throw new Error('No repository configured.');
+    if (!token) throw new Error('Not logged in to GitHub. Sign in first.');
+
+    await gh.ensureRepo(token, targetRepo);
+    const here = dirname(fileURLToPath(import.meta.url));
+    const uploaded = [];
+    for (const rel of SOURCE_FILES) {
+      const abs = join(here, rel);
+      if (!existsSync(abs)) { uploaded.push({ file: rel, status: 'missing' }); continue; }
+      const content = readFileSync(abs, 'utf8');
+      await gh.writeFile(token, targetRepo, rel, content, branch(), `publish: add ${rel}`);
+      uploaded.push({ file: rel, status: 'ok' });
+    }
+    return { ok: true, repo: targetRepo, files: uploaded };
+  }
+
   async function status() {
     const local = await listBundleInfos();
     const token = await readToken();
@@ -184,34 +285,8 @@ export function apply(ctx, config) {
     return bundles.map((b) => ({ name: b.name, version: b.version }));
   }
 
-  // --- temporary publish helper: push this plugin's source into a fresh GitHub repo ---
-  const SOURCE_FILES = [
-    'index.js', 'client.js', 'cordis.patch.yml', 'icon.svg', 'package.json',
-    'lib/github.js', 'lib/manifest.js', 'lib/system-ca.pem',
-    'locale/en.json', 'locale/zh.json',
-    'docs/DETAIL.md', 'docs/preview.svg',
-  ];
-  async function publish({ repo: repoOverride } = {}) {
-    const targetRepo = repoOverride || repo();
-    const token = await readToken();
-    if (!targetRepo) throw new Error('No repository configured.');
-    if (!token) throw new Error('Not logged in to GitHub. Sign in first.');
-
-    await gh.ensureRepo(token, targetRepo, { private: true });
-    const here = dirname(fileURLToPath(import.meta.url));
-    const uploaded = [];
-    for (const rel of SOURCE_FILES) {
-      const abs = join(here, rel);
-      if (!existsSync(abs)) { uploaded.push({ file: rel, status: 'missing' }); continue; }
-      const content = readFileSync(abs, 'utf8');
-      await gh.writeFile(token, targetRepo, rel, content, branch(), `publish: add ${rel}`);
-      uploaded.push({ file: rel, status: 'ok' });
-    }
-    return { ok: true, repo: targetRepo, files: uploaded };
-  }
-
   // Register the service under a stable key (used by the agent tool).
-  ctx.provide('pluginSync', { push, pull, status, login, loginStatus, readToken, saveToken, clearToken, repo, branch, clientId, publish });
+  ctx.provide('pluginSync', { push, pull, status, login, loginStatus, readToken, saveToken, clearToken, repo, branch, clientId, pullStart, pullStatus });
 
   // Read a size-capped JSON body from an HTTP request ({} when absent/GET).
   function readJsonBody(request) {
@@ -261,10 +336,12 @@ export function apply(ctx, config) {
     const dispose = [];
     dispose.push(webServer.register({ kind: 'exact', path: '/plugin-sync/api/push', handler: makeHandler(push) }));
     dispose.push(webServer.register({ kind: 'exact', path: '/plugin-sync/api/pull', handler: makeHandler(pull) }));
+    dispose.push(webServer.register({ kind: 'exact', path: '/plugin-sync/api/pull-start', handler: makeHandler(pullStart) }));
+    dispose.push(webServer.register({ kind: 'exact', path: '/plugin-sync/api/pull-status', handler: makeHandler(() => pullStatus(), { body: false }) }));
+    dispose.push(webServer.register({ kind: 'exact', path: '/plugin-sync/api/publish', handler: makeHandler(publish) }));
     dispose.push(webServer.register({ kind: 'exact', path: '/plugin-sync/api/status', handler: makeHandler(status) }));
     dispose.push(webServer.register({ kind: 'exact', path: '/plugin-sync/api/login', handler: makeHandler(login) }));
     dispose.push(webServer.register({ kind: 'exact', path: '/plugin-sync/api/login-status', handler: makeHandler(() => loginStatus(), { body: false }) }));
-    dispose.push(webServer.register({ kind: 'exact', path: '/plugin-sync/api/publish', handler: makeHandler(publish) }));
     return () => dispose.forEach((d) => typeof d === 'function' && d());
   });
 
@@ -289,7 +366,7 @@ export function apply(ctx, config) {
     },
     async execute({ action, repo: repoOverride }) {
       if (action === 'push') return push({ repo: repoOverride });
-      if (action === 'pull') return pull({ repo: repoOverride });
+      if (action === 'pull') return pullStart({ repo: repoOverride });
       if (action === 'login') return login();
       return status();
     },
