@@ -58,6 +58,7 @@ window.__ModuleLoader__.load({
       const [repo, setRepo] = React.useState('');
       const [auth, setAuth] = React.useState({ loggedIn: false, githubUser: null, repo: null, branch: null });
       const [device, setDevice] = React.useState(null); // { userCode, verificationUri } while pending
+      const [pull, setPull] = React.useState(null); // { progress } while pull running
 
       async function refreshStatus() {
         try {
@@ -93,6 +94,38 @@ window.__ModuleLoader__.load({
         return () => clearInterval(timer);
       }, [device]);
 
+      // Poll pull status while a pull job is running.
+      React.useEffect(() => {
+        if (!pull) return;
+        const timer = setInterval(async () => {
+          try {
+            const ps = await post('/plugin-sync/api/pull-status');
+            if (!ps.active) {
+              clearInterval(timer);
+              setPull(null);
+              setBusy(null);
+              await refreshStatus();
+              if (ps.error) {
+                setMessage(ps.error);
+                setIsError(true);
+              } else if (ps.done) {
+                const results = ps.results || [];
+                const okCount = results.filter((r) => r.status === 'installed').length;
+                const failCount = results.length - okCount;
+                const summary = `${t('pullDone')} ${t('pullSummary').replace('{ok}', okCount).replace('{fail}', failCount)}`;
+                const detail = results.map((r) => `${r.status === 'installed' ? '✓' : '✗'} ${r.name}${r.error ? ` — ${r.error}` : ''}`).join('\n');
+                setMessage(detail ? `${summary}\n${detail}` : summary);
+                setIsError(failCount > 0);
+              }
+            } else if (ps.progress) {
+              const doneCount = ps.progress.filter((p) => p.status !== 'installing').length;
+              setMessage(`${t('pulling')} ${doneCount}/${ps.progress.length}`);
+            }
+          } catch { /* keep polling */ }
+        }, 1500);
+        return () => clearInterval(timer);
+      }, [pull]);
+
       async function run(action, payload) {
         setBusy(action);
         setMessage('');
@@ -115,7 +148,14 @@ window.__ModuleLoader__.load({
           } else if (action === 'push') {
             setMessage(t('pushDone'));
           } else if (action === 'pull') {
-            setMessage(t('pullDone'));
+            // Pull is now a background job; start it and poll pull-status.
+            const ps = await post('/plugin-sync/api/pull-status');
+            if (ps.active) {
+              setPull({});
+            } else {
+              setMessage(t('pullDone'));
+              setBusy(null);
+            }
           } else {
             setMessage(JSON.stringify(body, null, 2));
           }
@@ -123,7 +163,7 @@ window.__ModuleLoader__.load({
           setIsError(true);
           setMessage(String(e?.message || e));
         } finally {
-          if (action !== 'login') setBusy(null);
+          if (action !== 'login' && action !== 'pull') setBusy(null);
         }
       }
 
@@ -164,8 +204,7 @@ window.__ModuleLoader__.load({
         h('div', { style: { display: 'flex', gap: 8, flexShrink: 0 } },
           btn(busy === 'push' ? t('pushing') : t('push'), () => run('push', { repo: repo || undefined }), { disabled: !!busy }),
           btn(busy === 'pull' ? t('pulling') : t('pull'), () => run('pull', { repo: repo || undefined }), { disabled: !!busy }),
-          btn(busy === 'status' ? t('checking') : t('status'), () => run('status'), { disabled: !!busy }),
-        ),
+          btn(busy === 'status' ? t('checking') : t('status'), () => run('status'), { disabled: !!busy }),        ),
 
         message ? h('pre', {
           style: {
@@ -190,6 +229,7 @@ window.__ModuleLoader__.load({
       loginDone: 'Signed in successfully.',
       pushDone: 'Pushed successfully ✓',
       pullDone: 'Pulled successfully ✓',
+      pullSummary: 'installed {ok}, failed {fail}',
       repoPlaceholder: 'owner/repo (e.g. someone/my-plugin-sync)',
       push: 'Push',
       pull: 'Pull',
@@ -210,6 +250,7 @@ window.__ModuleLoader__.load({
       loginDone: '登录成功。',
       pushDone: '上传成功 ✓',
       pullDone: '拉取成功 ✓',
+      pullSummary: '安装成功 {ok} 个，失败 {fail} 个',
       repoPlaceholder: 'owner/repo（例如 someone/my-plugin-sync）',
       push: '上传',
       pull: '拉取',
