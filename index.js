@@ -6,9 +6,6 @@
 import { buildManifest } from './lib/manifest.js';
 import * as gh from './lib/github.js';
 import z from '@deepseek-ai/schemastery';
-import { readFileSync, existsSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 export const inject = ['credentials', 'configEditor', 'tools'];
 
@@ -22,18 +19,22 @@ export function apply(ctx, config) {
   const { credentials } = ctx;
 
   // --- credential helpers (OAuth access token, stored via the credentials service) ---
+  // CredentialKey must be "<scope>/<id>", each segment a lowercase hyphenated
+  // identifier. Use "plugin-sync/github".
+  const TOKEN_KEY = 'plugin-sync/github';
+
   async function readToken() {
-    const rec = await credentials.readRecord('plugin-sync:github');
+    const rec = await credentials.readRecord(TOKEN_KEY);
     if (rec?.kind === 'api-key') return rec.key ?? null;
     return null;
   }
 
   async function saveToken(token) {
-    await credentials.modifyRecord('plugin-sync:github', () => ({ kind: 'api-key', key: token }));
+    await credentials.modifyRecord(TOKEN_KEY, () => ({ kind: 'api-key', key: token }));
   }
 
   async function clearToken() {
-    await credentials.deleteRecord('plugin-sync:github');
+    await credentials.deleteRecord(TOKEN_KEY);
   }
 
   function repo() {
@@ -239,32 +240,6 @@ export function apply(ctx, config) {
     return { active: false };
   }
 
-  // --- temporary publish helper: write source + README into the repo ---
-  const SOURCE_FILES = [
-    'README.md', 'index.js', 'client.js', 'cordis.patch.yml', 'icon.svg', 'package.json',
-    'lib/github.js', 'lib/manifest.js', 'lib/system-ca.pem',
-    'locale/en.json', 'locale/zh.json',
-    'docs/DETAIL.md', 'docs/preview.svg',
-  ];
-  async function publish({ repo: repoOverride } = {}) {
-    const targetRepo = repoOverride || repo();
-    const token = await readToken();
-    if (!targetRepo) throw new Error('No repository configured.');
-    if (!token) throw new Error('Not logged in to GitHub. Sign in first.');
-
-    await gh.ensureRepo(token, targetRepo);
-    const here = dirname(fileURLToPath(import.meta.url));
-    const uploaded = [];
-    for (const rel of SOURCE_FILES) {
-      const abs = join(here, rel);
-      if (!existsSync(abs)) { uploaded.push({ file: rel, status: 'missing' }); continue; }
-      const content = readFileSync(abs, 'utf8');
-      await gh.writeFile(token, targetRepo, rel, content, branch(), `publish: add ${rel}`);
-      uploaded.push({ file: rel, status: 'ok' });
-    }
-    return { ok: true, repo: targetRepo, files: uploaded };
-  }
-
   async function status() {
     const local = await listBundleInfos();
     const token = await readToken();
@@ -338,7 +313,6 @@ export function apply(ctx, config) {
     dispose.push(webServer.register({ kind: 'exact', path: '/plugin-sync/api/pull', handler: makeHandler(pull) }));
     dispose.push(webServer.register({ kind: 'exact', path: '/plugin-sync/api/pull-start', handler: makeHandler(pullStart) }));
     dispose.push(webServer.register({ kind: 'exact', path: '/plugin-sync/api/pull-status', handler: makeHandler(() => pullStatus(), { body: false }) }));
-    dispose.push(webServer.register({ kind: 'exact', path: '/plugin-sync/api/publish', handler: makeHandler(publish) }));
     dispose.push(webServer.register({ kind: 'exact', path: '/plugin-sync/api/status', handler: makeHandler(status) }));
     dispose.push(webServer.register({ kind: 'exact', path: '/plugin-sync/api/login', handler: makeHandler(login) }));
     dispose.push(webServer.register({ kind: 'exact', path: '/plugin-sync/api/login-status', handler: makeHandler(() => loginStatus(), { body: false }) }));
