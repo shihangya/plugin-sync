@@ -167,7 +167,7 @@ export function apply(ctx, config) {
 
   // --- background pull job (polled by the client) ---
   const PULL_BUNDLE_TIMEOUT_MS = 10 * 60 * 1000; // per-bundle install timeout (10 min)
-  const pullState = { active: false, done: null, error: null, progress: [] };
+  const pullState = { active: false, done: null, error: null, progress: [], total: 0 };
 
   function withTimeout(promise, ms, label) {
     return Promise.race([
@@ -182,6 +182,7 @@ export function apply(ctx, config) {
     pullState.done = null;
     pullState.error = null;
     pullState.progress = [];
+    pullState.total = 0;
 
     (async () => {
       const pluginManager = ctx.get('pluginManager');
@@ -199,19 +200,24 @@ export function apply(ctx, config) {
         try { manifest = JSON.parse(raw); } catch { throw new Error('manifest.json is not valid JSON.'); }
 
         const bundles = manifest.bundles || [];
+        // Seed the full list up front so the UI can show every plugin and a
+        // "current / total" counter before any install starts.
+        pullState.total = bundles.length;
+        pullState.progress = bundles.map((b) => ({ name: b.name, status: 'pending' }));
+
         for (let i = 0; i < bundles.length; i++) {
           const b = bundles[i];
           const spec = b.version ? `${b.name}@${b.version}` : b.name;
-          pullState.progress.push({ name: b.name, status: 'installing' });
+          pullState.progress[i].status = 'installing';
           try {
             await withTimeout(pluginManager.installBundle(spec), PULL_BUNDLE_TIMEOUT_MS, `install ${b.name}`);
             results.push({ name: b.name, status: 'installed' });
-            pullState.progress[pullState.progress.length - 1].status = 'installed';
+            pullState.progress[i].status = 'installed';
           } catch (e) {
             const msg = String(e?.message || e);
             results.push({ name: b.name, status: 'failed', error: msg });
-            pullState.progress[pullState.progress.length - 1].status = 'failed';
-            pullState.progress[pullState.progress.length - 1].error = msg;
+            pullState.progress[i].status = 'failed';
+            pullState.progress[i].error = msg;
           }
         }
         pullState.done = { ok: true, results };
@@ -227,7 +233,7 @@ export function apply(ctx, config) {
 
   function pullStatus() {
     if (pullState.active) {
-      return { active: true, progress: pullState.progress };
+      return { active: true, total: pullState.total, progress: pullState.progress };
     }
     if (pullState.done != null) {
       return { active: false, done: true, results: pullState.done.results };
@@ -235,7 +241,7 @@ export function apply(ctx, config) {
     if (pullState.error != null) {
       const err = pullState.error;
       pullState.error = null; // consume once
-      return { active: false, done: false, error: err, progress: pullState.progress };
+      return { active: false, done: false, error: err, total: pullState.total, progress: pullState.progress };
     }
     return { active: false };
   }
