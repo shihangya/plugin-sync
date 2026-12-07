@@ -58,7 +58,7 @@ window.__ModuleLoader__.load({
       const [repo, setRepo] = React.useState('');
       const [auth, setAuth] = React.useState({ loggedIn: false, githubUser: null, repo: null, branch: null });
       const [device, setDevice] = React.useState(null); // { userCode, verificationUri } while pending
-      const [pull, setPull] = React.useState(null); // { progress } while pull running
+      const [pull, setPull] = React.useState(null); // { total, progress: [{name,status,error}] } while pull running
 
       async function refreshStatus() {
         try {
@@ -118,11 +118,10 @@ window.__ModuleLoader__.load({
                 setIsError(failCount > 0);
               }
             } else if (ps.progress) {
-              const doneCount = ps.progress.filter((p) => p.status !== 'installing').length;
-              setMessage(`${t('pulling')} ${doneCount}/${ps.progress.length}`);
+              setPull({ total: ps.total, progress: ps.progress });
             }
           } catch { /* keep polling */ }
-        }, 1500);
+        }, 1000);
         return () => clearInterval(timer);
       }, [pull]);
 
@@ -151,7 +150,7 @@ window.__ModuleLoader__.load({
             // Pull is now a background job; start it and poll pull-status.
             const ps = await post('/plugin-sync/api/pull-status');
             if (ps.active) {
-              setPull({});
+              setPull({ total: ps.total || 0, progress: ps.progress || [] });
             } else {
               setMessage(t('pullDone'));
               setBusy(null);
@@ -206,6 +205,27 @@ window.__ModuleLoader__.load({
           btn(busy === 'pull' ? t('pulling') : t('pull'), () => run('pull', { repo: repo || undefined }), { disabled: !!busy }),
           btn(busy === 'status' ? t('checking') : t('status'), () => run('status'), { disabled: !!busy }),        ),
 
+        // Per-plugin pull progress list (shown while a pull is running).
+        pull ? (() => {
+          const items = pull.progress || [];
+          const doneCount = items.filter((p) => p.status === 'installed' || p.status === 'failed').length;
+          const total = pull.total || items.length;
+          const statusIcon = (st) => (st === 'installed' ? '✓' : st === 'failed' ? '✗' : st === 'installing' ? '…' : '·');
+          const statusColor = (st) => (st === 'installed' ? 'var(--dsw-alias-success, #16a34a)' : st === 'failed' ? 'var(--dsw-alias-danger, #d92d20)' : 'var(--dsw-alias-text, inherit)');
+          return h('div', { style: { display: 'flex', flexDirection: 'column', gap: 8, flexShrink: 0, fontSize: 12, border: '1px solid var(--dsw-alias-border, #d0d5dd)', borderRadius: 6, padding: 12 } },
+            h('div', { style: { fontWeight: 600, marginBottom: 4 } }, `${t('pulling')} ${doneCount}/${total}`),
+            items.length === 0 ? h('div', { style: { opacity: 0.72 } }, t('loadingList')) : null,
+            items.map((p) => h('div', {
+              key: p.name,
+              style: { display: 'flex', alignItems: 'center', gap: 8, lineHeight: '1.5', wordBreak: 'break-word' },
+            },
+              h('span', { style: { width: 14, textAlign: 'center', color: statusColor(p.status), flexShrink: 0 } }, statusIcon(p.status)),
+              h('span', { style: { flex: 1, color: p.status === 'failed' ? 'var(--dsw-alias-danger, #d92d20)' : 'var(--dsw-alias-text, inherit)' } }, p.name),
+              p.error ? h('span', { style: { color: 'var(--dsw-alias-danger, #d92d20)', opacity: 0.8 } }, p.error) : null,
+            )),
+          );
+        })() : null,
+
         message ? h('pre', {
           style: {
             whiteSpace: 'pre-wrap', wordBreak: 'break-word', fontSize: 12, margin: 0,
@@ -237,6 +257,7 @@ window.__ModuleLoader__.load({
       pushing: 'Pushing…',
       pulling: 'Pulling…',
       checking: 'Checking…',
+      loadingList: 'Reading manifest…',
     };
     const zh = {
       nav: '插件同步',
@@ -258,6 +279,7 @@ window.__ModuleLoader__.load({
       pushing: '上传中…',
       pulling: '拉取中…',
       checking: '检查中…',
+      loadingList: '正在读取清单…',
     };
 
     return {
