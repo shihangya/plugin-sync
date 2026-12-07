@@ -19,6 +19,26 @@ plugin_manager install_bundle "git+https://github.com/shihangya/plugin-sync.git"
 
 > 目标电脑需已安装 git。
 
+## 配置
+
+插件有三个配置项，可在 DSH 插件详情页的「配置」面板中修改：
+
+| 配置项 | 类型 | 默认值 | 说明 |
+|---|---|---|---|
+| `repo` | string | `""`（空） | 同步用的 GitHub 仓库，格式 `owner/repo`，例如 `someone/my-plugin-sync`。**留空时必须在上传/拉取时传入仓库地址**；填上后即可直接用「上传/拉取」。 |
+| `branch` | string | `"main"` | 同步目标分支。 |
+| `clientId` | string | `Ov23liVKXv4qbiPX4tIz` | GitHub OAuth App 的 Client ID（Device Flow 用）。默认值是作者预置的 OAuth App；如想用自己的 OAuth App，改成你自己的 Client ID。 |
+
+### 用自己的 GitHub OAuth App
+
+默认 `clientId` 是作者共享的 OAuth App。为安全与独立起见，你也可以创建自己的 OAuth App 并替换 `clientId`：
+
+1. 到 GitHub **Settings → Developer settings → OAuth Apps → New OAuth App** 新建应用。
+2. 记下生成的 **Client ID**，填到插件的 `clientId` 配置里。
+3. Device Flow 无需 Client Secret，也不需要配置回调地址，因此插件只要求 Client ID。
+
+> 创建 OAuth App 时，「Authorization callback URL」可填任意值（例如 `https://localhost`），Device Flow 不会用到它。
+
 ## 使用
 
 1. 安装后，插件出现在**左侧功能栏**（图标为环形箭头）。
