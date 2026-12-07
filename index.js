@@ -37,6 +37,16 @@ export function apply(ctx, config) {
     await credentials.deleteRecord(TOKEN_KEY);
   }
 
+  // Import an existing access token directly (used when the device flow was
+  // completed out-of-band, e.g. by the agent). Writes through modifyRecord so
+  // the in-memory snapshot and the on-disk document update together.
+  async function importToken({ token } = {}) {
+    if (!token || typeof token !== 'string') throw new Error('A non-empty token string is required.');
+    await saveToken(token.trim());
+    const loginName = await gh.whoAmI(token.trim()).catch(() => null);
+    return { ok: true, login: loginName };
+  }
+
   function repo() {
     return config.repo;
   }
@@ -267,7 +277,7 @@ export function apply(ctx, config) {
   }
 
   // Register the service under a stable key (used by the agent tool).
-  ctx.provide('pluginSync', { push, pull, status, login, loginStatus, readToken, saveToken, clearToken, repo, branch, clientId, pullStart, pullStatus });
+  ctx.provide('pluginSync', { push, pull, status, login, loginStatus, readToken, saveToken, clearToken, importToken, repo, branch, clientId, pullStart, pullStatus });
 
   // Read a size-capped JSON body from an HTTP request ({} when absent/GET).
   function readJsonBody(request) {
@@ -322,6 +332,7 @@ export function apply(ctx, config) {
     dispose.push(webServer.register({ kind: 'exact', path: '/plugin-sync/api/status', handler: makeHandler(status) }));
     dispose.push(webServer.register({ kind: 'exact', path: '/plugin-sync/api/login', handler: makeHandler(login) }));
     dispose.push(webServer.register({ kind: 'exact', path: '/plugin-sync/api/login-status', handler: makeHandler(() => loginStatus(), { body: false }) }));
+    dispose.push(webServer.register({ kind: 'exact', path: '/plugin-sync/api/import-token', handler: makeHandler(importToken) }));
     return () => dispose.forEach((d) => typeof d === 'function' && d());
   });
 
