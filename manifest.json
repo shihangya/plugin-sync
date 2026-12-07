@@ -1,8 +1,16 @@
 {
   "schemaVersion": 1,
-  "scope": "third-party",
-  "generatedAt": "2026-12-07T10:21:13.541Z",
+  "scope": "all",
+  "generatedAt": "2026-12-07T10:21:38.459Z",
   "bundles": [
+    {
+      "name": "@deepseek-ai/dsh-base",
+      "version": "0.2.2-rc.5"
+    },
+    {
+      "name": "@deepseek-ai/dsh-web-app",
+      "version": "0.2.2-rc.5"
+    },
     {
       "name": "dshmarket",
       "version": "1.70.2",
@@ -39,9 +47,23 @@
       "source": "dsh-opencode-palette@2.1.12"
     },
     {
+      "name": "@deepseek-ai/dsh-experimental-forge-bundle",
+      "version": "0.2.2-rc.5"
+    },
+    {
       "name": "@liustack/modlens",
       "version": "3.27.6",
       "source": "@liustack/modlens@3.27.6"
+    },
+    {
+      "name": "@local/plugin-sync",
+      "version": "1.0.0",
+      "source": "link:F:\\AI_deepseek\\插件同步\\plugin-sync"
+    },
+    {
+      "name": "@deepseek-ai/dsh-experimental-schedule-bundle",
+      "version": "0.2.0-rc.1",
+      "source": "@deepseek-ai/dsh-experimental-schedule-bundle@0.2.0-rc.1"
     },
     {
       "name": "@dougen/dsh-deepseek-usage",
@@ -62,6 +84,90 @@
       "name": "dsh-plugin-whale-pet",
       "version": "0.2.9",
       "source": "dsh-plugin-whale-pet@^0.2.9"
+    },
+    {
+      "name": "@deepseek-ai/dsh-acp-app",
+      "version": "0.2.2-rc.5"
+    },
+    {
+      "name": "@deepseek-ai/dsh-experimental-inspector-profile",
+      "version": "0.2.2-rc.5"
+    },
+    {
+      "name": "@deepseek-ai/dsh-headless",
+      "version": "0.2.2-rc.5"
+    },
+    {
+      "name": "@deepseek-ai/dsh-sdk-app",
+      "version": "0.2.2-rc.5"
+    },
+    {
+      "name": "@deepseek-ai/dsh-sdk-minimal",
+      "version": "0.2.2-rc.5"
+    },
+    {
+      "name": "@deepseek-ai/dsh-experimental-voice-input-bundle",
+      "version": "0.2.2-rc.5"
+    },
+    {
+      "name": "@deepseek-ai/dsh-experimental-auto-review",
+      "version": "0.2.2-rc.5"
+    },
+    {
+      "name": "@deepseek-ai/dsh-experimental-cot-translation-bundle",
+      "version": "0.2.2-rc.5"
+    },
+    {
+      "name": "@deepseek-ai/dsh-experimental-badge-skill-bundle",
+      "version": "0.2.2-rc.5"
+    },
+    {
+      "name": "@deepseek-ai/dsh-experimental-ralph-bundle",
+      "version": "0.2.2-rc.5"
+    },
+    {
+      "name": "@deepseek-ai/dsh-experimental-session-titles-bundle",
+      "version": "0.2.2-rc.5"
+    },
+    {
+      "name": "@deepseek-ai/dsh-experimental-terminal-bundle",
+      "version": "0.2.2-rc.5"
+    },
+    {
+      "name": "@deepseek-ai/dsh-experimental-liveshare",
+      "version": "0.2.2-rc.5"
+    },
+    {
+      "name": "@deepseek-ai/dsh-experimental-session-search",
+      "version": "0.2.2-rc.5"
+    },
+    {
+      "name": "@deepseek-ai/dsh-experimental-tool-worktree",
+      "version": "0.2.2-rc.5"
+    },
+    {
+      "name": "@deepseek-ai/dsh-cua-bundle",
+      "version": "0.2.2-rc.5"
+    },
+    {
+      "name": "@deepseek-ai/dsh-experimental-plugin-market-bundle",
+      "version": "0.2.2-rc.5"
+    },
+    {
+      "name": "@deepseek-ai/dsh-personalized-recommendations",
+      "version": "0.2.2-rc.5"
+    },
+    {
+      "name": "@deepseek-ai/dsh-deepseek-chat-import",
+      "version": "0.2.2-rc.5"
+    },
+    {
+      "name": "@deepseek-ai/dsh-subagent-claude-code",
+      "version": null
+    },
+    {
+      "name": "@deepseek-ai/dsh-subagent-codex",
+      "version": null
     }
   ],
   "localPlugins": []
