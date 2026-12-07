@@ -5,9 +5,9 @@
 ## 功能
 
 - **登录 GitHub**：OAuth Device Flow，自动弹出浏览器授权，无需手动填写 Personal Access Token
-- **上传（Push）**：把本机已安装的插件清单（`manifest.json`）写到 GitHub 仓库
+- **上传（Push）**：把本机已安装的插件清单（`manifest.json`）写到 GitHub 仓库。**默认只包含第三方插件**（官方 bundle 和 `@local/*`、`@deepseek-ai/dsh-*` 一律排除），面板可切换为「全部 bundle」
 - **拉取（Pull）**：按仓库里的清单安装插件（只安装，**不会卸载**任何已有插件）
-- **状态（Status）**：查看本机插件列表、登录状态、当前仓库
+- **状态（Status）**：查看本机插件列表、登录状态、当前仓库，以及按当前同步范围「将上传」的插件清单
 
 ## 安装
 
@@ -21,12 +21,13 @@ plugin_manager install_bundle "git+https://github.com/shihangya/plugin-sync.git"
 
 ## 配置
 
-插件有三个配置项，可在 DSH 插件详情页的「配置」面板中修改：
+插件有四个配置项，可在 DSH 插件详情页的「配置」面板中修改：
 
 | 配置项 | 类型 | 默认值 | 说明 |
 |---|---|---|---|
 | `repo` | string | `""`（空） | 同步用的 GitHub 仓库，格式 `owner/repo`，例如 `someone/my-plugin-sync`。**留空时必须在上传/拉取时传入仓库地址**；填上后即可直接用「上传/拉取」。 |
 | `branch` | string | `"main"` | 同步目标分支。 |
+| `scope` | `"third-party"` \| `"all"` | `"third-party"` | 上传范围：默认只同步第三方插件；`"all"` 同步全部已安装 bundle（含官方 bundle）。 |
 | `clientId` | string | `Ov23liVKXv4qbiPX4tIz` | GitHub OAuth App 的 Client ID（Device Flow 用）。默认值是作者预置的 OAuth App；如想用自己的 OAuth App，改成你自己的 Client ID。 |
 
 ### 用自己的 GitHub OAuth App
@@ -44,11 +45,12 @@ plugin_manager install_bundle "git+https://github.com/shihangya/plugin-sync.git"
 1. 安装后，插件出现在**左侧功能栏**（图标为环形箭头）。
 2. 点击图标打开面板，点「登录 GitHub」，浏览器会自动打开授权页，输入面板上显示的用户码。
 3. 登录成功后，在输入框填入仓库地址，格式 `owner/repo`（例如 `shihangya/plugin-sync`），也支持完整 URL `https://github.com/owner/repo`。
-4. 点「上传」把本机插件清单写入仓库；在另一台电脑点「拉取」按清单安装插件。
+4. 选择同步范围（默认「仅第三方插件」），点「上传」把本机插件清单写入仓库；在另一台电脑点「拉取」按清单安装插件。
 
 ## 如何工作
 
-- 同步数据就是一个 `manifest.json`，包含已安装 bundle 的名称和版本。
+- 同步数据就是一个 `manifest.json`，包含所选同步范围内 bundle 的名称和版本。默认范围是**第三方插件**：官方 bundle（由安装包自带或按需目录提供）以及 `@local/*`、`@deepseek-ai/dsh-*` 命名的包都会被排除。
+- 第三方插件通常是从 registry 或 Git 安装的，`manifest.json` 会带上它们的安装来源（`source` 字段），拉取时直接按来源安装，保证在另一台电脑装的是同一个包。
 - Host 端通过 GitHub REST API 直接读写仓库，无需 git 二进制；HTTPS 请求走系统代理并信任 Windows 系统 CA 证书。
 - 拉取是后台任务，前端轮询进度，每个插件安装有 10 分钟超时保护。
 
