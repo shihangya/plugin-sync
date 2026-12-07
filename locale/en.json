@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Plugin sync",
-    "description": "Synchronize this machine's installed DSH plugins with a GitHub repository. Sign in with GitHub (OAuth Device Flow), enter a repository as owner/name, then Push uploads a manifest of installed bundles and Pull installs the bundles listed in the repository manifest (never uninstalling anything).",
+    "description": "Synchronize this machine's installed DSH plugins with a GitHub repository. Sign in with GitHub (OAuth Device Flow), enter a repository as owner/name, then Push uploads a manifest of installed bundles (third-party plugins only by default) and Pull installs the bundles listed in the repository manifest (never uninstalling anything).",
     "detail": "docs/DETAIL.md"
   }
 }
