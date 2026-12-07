@@ -13,6 +13,7 @@ export const Config = z.object({
   clientId: z.string().description('GitHub OAuth App Client ID (Device Flow).').default('Ov23liVKXv4qbiPX4tIz'),
   repo: z.string().description('GitHub repository as owner/name, e.g. someone/my-plugin-sync').default(''),
   branch: z.string().description('Branch to sync against').default('main'),
+  scope: z.union(['third-party', 'all']).description('Which bundles push includes: only third-party plugins (bundles installed from a registry or Git spec) or all bundles including official ones').default('third-party'),
 });
 
 export function apply(ctx, config) {
@@ -130,19 +131,21 @@ export function apply(ctx, config) {
   }
 
   // --- service methods ---
-  async function push({ repo: repoOverride } = {}) {
+  async function push({ repo: repoOverride, scope: scopeOverride } = {}) {
     const targetRepo = repoOverride || repo();
     const token = await readToken();
     if (!targetRepo) throw new Error('No repository configured. Set owner/name in the plugin config.');
     if (!token) throw new Error('Not logged in to GitHub. Sign in first.');
 
+    const scope = scopeOverride || config.scope;
     const bundles = await listBundleInfos();
-    const manifest = buildManifest(bundles, []);
+    const filtered = scope === 'all' ? bundles : filterBundles(bundles);
+    const manifest = buildManifest(filtered, [], scope);
 
     await gh.ensureRepo(token, targetRepo);
     await gh.writeFile(token, targetRepo, 'manifest.json', JSON.stringify(manifest, null, 2) + '\n', branch());
 
-    return { ok: true, manifest };
+    return { ok: true, manifest, scope, excluded: bundles.length - filtered.length };
   }
 
   async function pull({ repo: repoOverride } = {}) {
@@ -160,11 +163,15 @@ export function apply(ctx, config) {
     } catch {
       throw new Error('manifest.json is not valid JSON.');
     }
+    if (typeof manifest.scope !== 'string') throw new Error('manifest.json is in an unrecognized format.');
+    if (!Array.isArray(manifest.bundles)) throw new Error('manifest.json is missing its bundle list.');
 
     const pluginManager = ctx.get('pluginManager');
     const results = [];
     for (const b of manifest.bundles || []) {
-      const spec = b.version ? `${b.name}@${b.version}` : b.name;
+      const spec = typeof b.source === 'string' && b.source !== ''
+        ? b.source
+        : b.version ? `${b.name}@${b.version}` : b.name;
       try {
         await pluginManager.installBundle(spec);
         results.push({ name: b.name, status: 'installed' });
@@ -208,6 +215,8 @@ export function apply(ctx, config) {
 
         let manifest;
         try { manifest = JSON.parse(raw); } catch { throw new Error('manifest.json is not valid JSON.'); }
+        if (typeof manifest.scope !== 'string') throw new Error('manifest.json is in an unrecognized format.');
+        if (!Array.isArray(manifest.bundles)) throw new Error('manifest.json is missing its bundle list.');
 
         const bundles = manifest.bundles || [];
         // Seed the full list up front so the UI can show every plugin and a
@@ -217,7 +226,9 @@ export function apply(ctx, config) {
 
         for (let i = 0; i < bundles.length; i++) {
           const b = bundles[i];
-          const spec = b.version ? `${b.name}@${b.version}` : b.name;
+          const spec = typeof b.source === 'string' && b.source !== ''
+            ? b.source
+            : b.version ? `${b.name}@${b.version}` : b.name;
           pullState.progress[i].status = 'installing';
           try {
             await withTimeout(pluginManager.installBundle(spec), PULL_BUNDLE_TIMEOUT_MS, `install ${b.name}`);
@@ -263,6 +274,8 @@ export function apply(ctx, config) {
     if (token) githubUser = await gh.whoAmI(token).catch(() => null);
     return {
       local: local.map((b) => ({ name: b.name, version: b.version })),
+      syncList: filterBundles(local).map((b) => ({ name: b.name, version: b.version })),
+      scope: config.scope,
       loggedIn: !!githubUser,
       githubUser,
       repo: repo() || null,
@@ -273,7 +286,22 @@ export function apply(ctx, config) {
   async function listBundleInfos() {
     const pluginManager = ctx.get('pluginManager');
     const bundles = await pluginManager.listBundles();
-    return bundles.map((b) => ({ name: b.name, version: b.version }));
+    return bundles.map((b) => ({ name: b.name, version: b.version, official: b.official === true, source: b.source ?? null }));
+  }
+
+  /**
+   * Keep only third-party plugins. DSH's pluginManager marks official bundles
+   * with `official: true`; additionally, `@local/*` and `@deepseek-ai/dsh-*`
+   * names are treated as non-third-party so the local development link of this
+   * plugin itself never lands in the manifest.
+   */
+  function filterBundles(bundles) {
+    return bundles.filter((b) => {
+      if (b.official === true) return false;
+      if (/^@local\//.test(b.name)) return false;
+      if (/^@deepseek-ai\/dsh-/.test(b.name)) return false;
+      return true;
+    });
   }
 
   // Register the service under a stable key (used by the agent tool).
@@ -339,12 +367,13 @@ export function apply(ctx, config) {
   // Register the agent tool.
   ctx.tools.register({
     name: 'plugin_sync',
-    description: 'Synchronize this machine\'s installed DSH plugins with a GitHub repository via OAuth. login starts GitHub device-flow sign-in; push uploads a manifest of installed bundles; pull installs bundles listed in the repository manifest (never uninstalls); status lists local bundles and auth state.',
+    description: 'Synchronize this machine\'s installed DSH plugins with a GitHub repository via OAuth. login starts GitHub device-flow sign-in; push uploads a manifest of installed bundles (third-party plugins only unless scope is set to "all"); pull installs bundles listed in the repository manifest (never uninstalls); status lists local bundles, the bundles push would include, and auth state.',
     parameters: {
       type: 'object',
       properties: {
-        action: { type: 'string', enum: ['push', 'pull', 'status', 'login'] },
+        action: { type: 'string', enum: ['push', 'pull', 'status', 'login'], description: 'Which operation to run. login starts the GitHub device flow; push uploads the manifest; pull installs plugins from the repository manifest; status lists what push would include.' },
         repo: { type: 'string', description: 'GitHub repository as owner/name (overrides config).' },
+        scope: { type: 'string', enum: ['third-party', 'all'], description: 'Optional override for this push: "third-party" uploads only third-party plugins (default), "all" uploads every installed bundle.' },
       },
       required: ['action'],
     },
@@ -355,8 +384,8 @@ export function apply(ctx, config) {
         text: typeof value === 'string' ? value : JSON.stringify(value, null, 2),
       }],
     },
-    async execute({ action, repo: repoOverride }) {
-      if (action === 'push') return push({ repo: repoOverride });
+    async execute({ action, repo: repoOverride, scope: scopeOverride }) {
+      if (action === 'push') return push({ repo: repoOverride, scope: scopeOverride });
       if (action === 'pull') return pullStart({ repo: repoOverride });
       if (action === 'login') return login();
       return status();
