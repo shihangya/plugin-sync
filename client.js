@@ -57,6 +57,7 @@ window.__ModuleLoader__.load({
       const [isError, setIsError] = React.useState(false);
       const [repo, setRepo] = React.useState('');
       const [auth, setAuth] = React.useState({ loggedIn: false, githubUser: null, repo: null, branch: null });
+      const [scope, setScope] = React.useState('third-party');
       const [device, setDevice] = React.useState(null); // { userCode, verificationUri } while pending
       const [pull, setPull] = React.useState(null); // { total, progress: [{name,status,error}] } while pull running
 
@@ -65,6 +66,7 @@ window.__ModuleLoader__.load({
           const s = await post('/plugin-sync/api/status');
           setAuth({ loggedIn: !!s.loggedIn, githubUser: s.githubUser, repo: s.repo, branch: s.branch });
           if (!repo && s.repo) setRepo(s.repo);
+          if (s.scope) setScope(s.scope);
         } catch { /* ignore background refresh errors */ }
       }
 
@@ -143,9 +145,13 @@ window.__ModuleLoader__.load({
             }
           } else if (action === 'status') {
             setAuth({ loggedIn: !!body.loggedIn, githubUser: body.githubUser, repo: body.repo, branch: body.branch });
-            setMessage(JSON.stringify(body, null, 2));
+            if (body.scope) setScope(body.scope);
+            const list = body.syncList || [];
+            const shown = list.map((b) => `• ${b.name} @ ${b.version || '?'}`).join('\n');
+            setMessage(`${t('syncScope').replace('{count}', list.length)}${shown ? `\n\n${t('willSync')}\n${shown}` : ''}`);
           } else if (action === 'push') {
-            setMessage(t('pushDone'));
+            const excluded = typeof body.excluded === 'number' ? body.excluded : 0;
+            setMessage(`${t('pushDone')}${excluded > 0 ? ` ${t('pushExcluded').replace('{count}', excluded)}` : ''}`);
           } else if (action === 'pull') {
             // Pull is now a background job; start it and poll pull-status.
             const ps = await post('/plugin-sync/api/pull-status');
@@ -199,9 +205,32 @@ window.__ModuleLoader__.load({
           }),
         ),
 
+        // Sync scope toggle: third-party only (default) or all bundles.
+        h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, flexShrink: 0 } },
+          h('span', { style: { opacity: 0.72 } }, t('scopeLabel')),
+          h('label', { style: { display: 'flex', alignItems: 'center', gap: 4, cursor: 'pointer' } },
+            h('input', {
+              type: 'radio',
+              name: 'plugin-sync-scope',
+              checked: scope === 'third-party',
+              onChange: () => setScope('third-party'),
+            }),
+            h('span', {}, t('scopeThirdParty')),
+          ),
+          h('label', { style: { display: 'flex', alignItems: 'center', gap: 4, cursor: 'pointer' } },
+            h('input', {
+              type: 'radio',
+              name: 'plugin-sync-scope',
+              checked: scope === 'all',
+              onChange: () => setScope('all'),
+            }),
+            h('span', {}, t('scopeAll')),
+          ),
+        ),
+
         // Actions
         h('div', { style: { display: 'flex', gap: 8, flexShrink: 0 } },
-          btn(busy === 'push' ? t('pushing') : t('push'), () => run('push', { repo: repo || undefined }), { disabled: !!busy }),
+          btn(busy === 'push' ? t('pushing') : t('push'), () => run('push', { repo: repo || undefined, scope }), { disabled: !!busy }),
           btn(busy === 'pull' ? t('pulling') : t('pull'), () => run('pull', { repo: repo || undefined }), { disabled: !!busy }),
           btn(busy === 'status' ? t('checking') : t('status'), () => run('status'), { disabled: !!busy }),        ),
 
@@ -240,7 +269,7 @@ window.__ModuleLoader__.load({
     const en = {
       nav: 'Plugin sync',
       title: 'Plugin sync',
-      subtitle: 'Sign in with GitHub, then sync installed DSH plugins to a repository.',
+      subtitle: 'Sign in with GitHub, then sync installed DSH plugins to a repository. Push includes third-party plugins only by default.',
       login: 'Sign in with GitHub',
       loggedInAs: 'Signed in as',
       notLoggedIn: 'Not signed in',
@@ -250,6 +279,12 @@ window.__ModuleLoader__.load({
       pushDone: 'Pushed successfully ✓',
       pullDone: 'Pulled successfully ✓',
       pullSummary: 'installed {ok}, failed {fail}',
+      pushExcluded: '({count} non-third-party bundles excluded)',
+      scopeLabel: 'Sync scope:',
+      scopeThirdParty: 'Third-party only',
+      scopeAll: 'All bundles',
+      syncScope: 'Push would include {count} third-party plugin(s)',
+      willSync: 'To be synced:',
       repoPlaceholder: 'owner/repo (e.g. someone/my-plugin-sync)',
       push: 'Push',
       pull: 'Pull',
@@ -272,6 +307,12 @@ window.__ModuleLoader__.load({
       pushDone: '上传成功 ✓',
       pullDone: '拉取成功 ✓',
       pullSummary: '安装成功 {ok} 个，失败 {fail} 个',
+      pushExcluded: '（已排除 {count} 个非第三方 bundle）',
+      scopeLabel: '同步范围：',
+      scopeThirdParty: '仅第三方插件',
+      scopeAll: '全部 bundle',
+      syncScope: '本次上传将包含 {count} 个第三方插件',
+      willSync: '将同步：',
       repoPlaceholder: 'owner/repo（例如 someone/my-plugin-sync）',
       push: '上传',
       pull: '拉取',
