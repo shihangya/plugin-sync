@@ -1,158 +1,67 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-07T10:19:52.851Z",
+  "scope": "third-party",
+  "generatedAt": "2026-12-07T10:21:13.541Z",
   "bundles": [
     {
-      "name": "@deepseek-ai/dsh-base",
-      "version": "0.2.2-rc.5"
-    },
-    {
-      "name": "@deepseek-ai/dsh-web-app",
-      "version": "0.2.2-rc.5"
-    },
-    {
       "name": "dshmarket",
-      "version": "1.70.2"
+      "version": "1.70.2",
+      "source": "dshmarket@^1.70.2"
     },
     {
       "name": "billion-context",
-      "version": "0.1.219"
+      "version": "0.1.219",
+      "source": "billion-context@0.1.219"
     },
     {
       "name": "dsh-cost-meter",
-      "version": "1.9.77"
+      "version": "1.9.77",
+      "source": "dsh-cost-meter@1.9.77"
     },
     {
       "name": "dsh-mnemon",
-      "version": "0.5.50"
+      "version": "0.5.50",
+      "source": "dsh-mnemon@0.5.50"
     },
     {
       "name": "dsh-genui",
-      "version": "0.3.4"
+      "version": "0.3.4",
+      "source": "dsh-genui@0.3.4"
     },
     {
       "name": "dsh-unlag",
-      "version": "1.17.10"
+      "version": "1.17.10",
+      "source": "dsh-unlag@1.17.10"
     },
     {
       "name": "dsh-opencode-palette",
-      "version": "2.1.12"
-    },
-    {
-      "name": "@deepseek-ai/dsh-experimental-forge-bundle",
-      "version": "0.2.2-rc.5"
+      "version": "2.1.12",
+      "source": "dsh-opencode-palette@2.1.12"
     },
     {
       "name": "@liustack/modlens",
-      "version": "3.27.6"
-    },
-    {
-      "name": "@local/plugin-sync",
-      "version": "1.0.0"
-    },
-    {
-      "name": "@deepseek-ai/dsh-experimental-schedule-bundle",
-      "version": "0.2.0-rc.1"
+      "version": "3.27.6",
+      "source": "@liustack/modlens@3.27.6"
     },
     {
       "name": "@dougen/dsh-deepseek-usage",
-      "version": "0.16.0"
+      "version": "0.16.0",
+      "source": "@dougen/dsh-deepseek-usage@0.16.0"
     },
     {
       "name": "@zaofan/dsh-qqbot",
-      "version": "1.11.38"
+      "version": "1.11.38",
+      "source": "@zaofan/dsh-qqbot@1.11.38"
     },
     {
       "name": "dsh-context",
-      "version": "0.87.1"
+      "version": "0.87.1",
+      "source": "dsh-context@0.87.1"
     },
     {
       "name": "dsh-plugin-whale-pet",
-      "version": "0.2.9"
-    },
-    {
-      "name": "@deepseek-ai/dsh-acp-app",
-      "version": "0.2.2-rc.5"
-    },
-    {
-      "name": "@deepseek-ai/dsh-experimental-inspector-profile",
-      "version": "0.2.2-rc.5"
-    },
-    {
-      "name": "@deepseek-ai/dsh-headless",
-      "version": "0.2.2-rc.5"
-    },
-    {
-      "name": "@deepseek-ai/dsh-sdk-app",
-      "version": "0.2.2-rc.5"
-    },
-    {
-      "name": "@deepseek-ai/dsh-sdk-minimal",
-      "version": "0.2.2-rc.5"
-    },
-    {
-      "name": "@deepseek-ai/dsh-experimental-voice-input-bundle",
-      "version": "0.2.2-rc.5"
-    },
-    {
-      "name": "@deepseek-ai/dsh-experimental-auto-review",
-      "version": "0.2.2-rc.5"
-    },
-    {
-      "name": "@deepseek-ai/dsh-experimental-cot-translation-bundle",
-      "version": "0.2.2-rc.5"
-    },
-    {
-      "name": "@deepseek-ai/dsh-experimental-badge-skill-bundle",
-      "version": "0.2.2-rc.5"
-    },
-    {
-      "name": "@deepseek-ai/dsh-experimental-ralph-bundle",
-      "version": "0.2.2-rc.5"
-    },
-    {
-      "name": "@deepseek-ai/dsh-experimental-session-titles-bundle",
-      "version": "0.2.2-rc.5"
-    },
-    {
-      "name": "@deepseek-ai/dsh-experimental-terminal-bundle",
-      "version": "0.2.2-rc.5"
-    },
-    {
-      "name": "@deepseek-ai/dsh-experimental-liveshare",
-      "version": "0.2.2-rc.5"
-    },
-    {
-      "name": "@deepseek-ai/dsh-experimental-session-search",
-      "version": "0.2.2-rc.5"
-    },
-    {
-      "name": "@deepseek-ai/dsh-experimental-tool-worktree",
-      "version": "0.2.2-rc.5"
-    },
-    {
-      "name": "@deepseek-ai/dsh-cua-bundle",
-      "version": "0.2.2-rc.5"
-    },
-    {
-      "name": "@deepseek-ai/dsh-experimental-plugin-market-bundle",
-      "version": "0.2.2-rc.5"
-    },
-    {
-      "name": "@deepseek-ai/dsh-personalized-recommendations",
-      "version": "0.2.2-rc.5"
-    },
-    {
-      "name": "@deepseek-ai/dsh-deepseek-chat-import",
-      "version": "0.2.2-rc.5"
-    },
-    {
-      "name": "@deepseek-ai/dsh-subagent-claude-code",
-      "version": null
-    },
-    {
-      "name": "@deepseek-ai/dsh-subagent-codex",
-      "version": null
+      "version": "0.2.9",
+      "source": "dsh-plugin-whale-pet@^0.2.9"
     }
   ],
   "localPlugins": []
