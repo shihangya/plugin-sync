@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "插件同步",
-    "description": "将本机已安装的 DSH 插件同步到 GitHub 仓库。用 GitHub 登录（OAuth 设备流），以 owner/name 形式填写仓库地址，然后「上传」把已安装插件的清单上传，「拉取」按仓库清单安装插件（不会卸载任何内容）。",
+    "description": "将本机已安装的 DSH 插件同步到 GitHub 仓库。用 GitHub 登录（OAuth 设备流），以 owner/name 形式填写仓库地址，然后「上传」把已安装插件的清单上传（默认只含第三方插件），「拉取」按仓库清单安装插件（不会卸载任何内容）。",
     "detail": "docs/DETAIL.md"
   }
 }
