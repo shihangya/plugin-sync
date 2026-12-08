@@ -25,10 +25,12 @@ plugin_manager install_bundle "git+https://github.com/shihangya/plugin-sync.git"
 
 | 配置项 | 类型 | 默认值 | 说明 |
 |---|---|---|---|
-| `repo` | string | `""`（空） | 同步用的 GitHub 仓库，格式 `owner/repo`，例如 `someone/my-plugin-sync`。**留空时必须在上传/拉取时传入仓库地址**；填上后即可直接用「上传/拉取」。 |
+| `repo` | string | `""`（空） | 同步用的 GitHub 仓库，格式 `owner/repo`，例如 `someone/my-plugin-sync`。**留空时必须在上传/拉取时传入仓库地址**；在面板输入框里点「保存」即可持久化到插件配置，之后直接用「上传/拉取」。 |
 | `branch` | string | `"main"` | 同步目标分支。 |
 | `scope` | `"third-party"` \| `"all"` | `"third-party"` | 上传范围：默认只同步第三方插件；`"all"` 同步全部已安装 bundle（含官方 bundle）。 |
 | `clientId` | string | `Ov23liVKXv4qbiPX4tIz` | GitHub OAuth App 的 Client ID（Device Flow 用）。默认值是作者预置的 OAuth App；如想用自己的 OAuth App，改成你自己的 Client ID。 |
+
+> 仓库地址支持 `owner/repo`、完整 URL `https://github.com/owner/repo` 与 `git@github.com:owner/repo.git` 三种写法，保存时会自动归一化为 `owner/repo`。建议代码仓库与同步数据分开：插件源码发到一个仓库，`manifest.json` 写到另一个独立仓库，避免自动生成的数据文件混进源码仓库。
 
 ### 用自己的 GitHub OAuth App
 
@@ -44,7 +46,7 @@ plugin_manager install_bundle "git+https://github.com/shihangya/plugin-sync.git"
 
 1. 安装后，插件出现在**左侧功能栏**（图标为环形箭头）。
 2. 点击图标打开面板，点「登录 GitHub」，浏览器会自动打开授权页，输入面板上显示的用户码。
-3. 登录成功后，在输入框填入仓库地址，格式 `owner/repo`（例如 `shihangya/plugin-sync`），也支持完整 URL `https://github.com/owner/repo`。
+3. 登录成功后，在输入框填入仓库地址，格式 `owner/repo`（例如 `shihangya/plugin-sync`），也支持完整 URL `https://github.com/owner/repo`；点「保存」把仓库持久化到插件配置（未设置仓库时「上传/拉取」按钮会置灰提示）。
 4. 选择同步范围（默认「仅第三方插件」），点「上传」把本机插件清单写入仓库；在另一台电脑点「拉取」按清单安装插件。
 
 ## 如何工作
@@ -57,7 +59,8 @@ plugin_manager install_bundle "git+https://github.com/shihangya/plugin-sync.git"
 ## 隐私
 
 - 登录用的 OAuth access token 保存在本机 DSH 凭据里，**不会**写入仓库或上传到任何地方。
-- 本仓库只包含插件源码和（运行时生成的）`manifest.json`。
+- 本仓库只包含插件源码；同步数据 `manifest.json` 写入你在插件配置里指定的仓库（运行时生成，建议与源码仓库分开）。
+- 若需从仓库删除同步数据文件，可使用 `lib/github.js` 的 `deleteFile()`（Git Data API 实现，兼容仅放行 GET/POST/PATCH 的代理环境）。
 
 ## 目录结构
 
@@ -69,7 +72,7 @@ plugin-sync/
 ├── package.json
 ├── icon.svg
 ├── lib/
-│   ├── github.js       # GitHub REST API 客户端（原生 https + 系统代理 + 系统 CA）
+│   ├── github.js       # GitHub REST API 客户端（原生 https + 系统代理 + 系统 CA；含 deleteFile 的 Git Data API 实现）
 │   ├── manifest.js     # manifest 构建
 │   └── system-ca.pem   # Windows 系统根证书
 ├── locale/
