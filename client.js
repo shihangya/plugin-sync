@@ -143,6 +143,22 @@ window.__ModuleLoader__.load({
               setMessage(JSON.stringify(body, null, 2));
               setBusy(null);
             }
+          } else if (action === 'save-repo') {
+            // Config saved; the plugin restarts. Show success and refresh shortly.
+            setRepo(body.repo || repo);
+            setMessage(`${t('repoSaved')} ${body.repo || ''}`);
+            setBusy(null);
+            const timer = setInterval(async () => {
+              try {
+                const s = await post('/plugin-sync/api/status');
+                if (s.repo) {
+                  clearInterval(timer);
+                  setAuth({ loggedIn: !!s.loggedIn, githubUser: s.githubUser, repo: s.repo, branch: s.branch });
+                  setMessage(`${t('repoSaved')} ${s.repo}`);
+                }
+              } catch { /* keep polling */ }
+            }, 1000);
+            setTimeout(() => clearInterval(timer), 30000);
           } else if (action === 'status') {
             setAuth({ loggedIn: !!body.loggedIn, githubUser: body.githubUser, repo: body.repo, branch: body.branch });
             if (body.scope) setScope(body.scope);
@@ -195,7 +211,7 @@ window.__ModuleLoader__.load({
           h('div', { style: { opacity: 0.72 } }, t('waitingForAuth')),
         ) : null,
 
-        // Repo input
+        // Repo input + save
         h('div', { style: { display: 'flex', gap: 8, alignItems: 'center', flexShrink: 0 } },
           h('input', {
             value: repo,
@@ -203,6 +219,7 @@ window.__ModuleLoader__.load({
             placeholder: t('repoPlaceholder'),
             style: field,
           }),
+          btn(t('saveRepo'), () => run('save-repo', { repo }), { disabled: !!busy || !repo.trim() }),
         ),
 
         // Sync scope toggle: third-party only (default) or all bundles.
@@ -229,10 +246,14 @@ window.__ModuleLoader__.load({
         ),
 
         // Actions
-        h('div', { style: { display: 'flex', gap: 8, flexShrink: 0 } },
-          btn(busy === 'push' ? t('pushing') : t('push'), () => run('push', { repo: repo || undefined, scope }), { disabled: !!busy }),
-          btn(busy === 'pull' ? t('pulling') : t('pull'), () => run('pull', { repo: repo || undefined }), { disabled: !!busy }),
-          btn(busy === 'status' ? t('checking') : t('status'), () => run('status'), { disabled: !!busy }),        ),
+        h('div', { style: { display: 'flex', flexDirection: 'column', gap: 8, flexShrink: 0 } },
+          !auth.repo && !repo.trim() ? h('div', { style: { fontSize: 12, color: 'var(--dsw-alias-warning, #d97706)' } }, t('repoNeeded')) : null,
+          h('div', { style: { display: 'flex', gap: 8 } },
+            btn(busy === 'push' ? t('pushing') : t('push'), () => run('push', { repo: repo || undefined, scope }), { disabled: !!busy || (!repo.trim() && !auth.repo) }),
+            btn(busy === 'pull' ? t('pulling') : t('pull'), () => run('pull', { repo: repo || undefined }), { disabled: !!busy || (!repo.trim() && !auth.repo) }),
+            btn(busy === 'status' ? t('checking') : t('status'), () => run('status'), { disabled: !!busy }),
+          ),
+        ),
 
         // Per-plugin pull progress list (shown while a pull is running).
         pull ? (() => {
@@ -280,6 +301,9 @@ window.__ModuleLoader__.load({
       pullDone: 'Pulled successfully ✓',
       pullSummary: 'installed {ok}, failed {fail}',
       pushExcluded: '({count} non-third-party bundles excluded)',
+      repoNeeded: 'Set the repository first (owner/repo).',
+      saveRepo: 'Save',
+      repoSaved: 'Repository saved:',
       scopeLabel: 'Sync scope:',
       scopeThirdParty: 'Third-party only',
       scopeAll: 'All bundles',
@@ -308,6 +332,9 @@ window.__ModuleLoader__.load({
       pullDone: '拉取成功 ✓',
       pullSummary: '安装成功 {ok} 个，失败 {fail} 个',
       pushExcluded: '（已排除 {count} 个非第三方 bundle）',
+      repoNeeded: '请先设置仓库（owner/repo）。',
+      saveRepo: '保存',
+      repoSaved: '仓库已保存：',
       scopeLabel: '同步范围：',
       scopeThirdParty: '仅第三方插件',
       scopeAll: '全部 bundle',
