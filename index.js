@@ -52,6 +52,29 @@ export function apply(ctx, config) {
     return config.repo;
   }
 
+  // Accept `owner/repo`, a full GitHub URL, or a git remote; always produce `owner/repo`.
+  function normalizeRepo(value) {
+    const v = String(value || '').trim();
+    if (!v) return '';
+    let m = v.match(/^https?:\/\/github\.com\/([^/\s]+)\/([^/\s]+?)(?:\.git)?\/?$/);
+    if (m) return `${m[1]}/${m[2]}`;
+    m = v.match(/^(?:git@github\.com:)?([\w.-]+)\/([\w.-]+?)(?:\.git)?$/);
+    if (m) return `${m[1]}/${m[2]}`;
+    return v.replace(/\.git$/, '');
+  }
+
+  // Persist the repository to the plugin config via the config editor. Restarts
+  // this plugin so `config.repo` takes effect.
+  async function saveRepo({ repo: value } = {}) {
+    const normalized = normalizeRepo(value);
+    if (!normalized) throw new Error('Repository is required, e.g. owner/repo.');
+    const editor = ctx.get('configEditor');
+    const entry = ctx.fiber?.entry;
+    if (!editor || !entry) throw new Error('Configuration cannot be saved in this profile.');
+    const saved = await editor.edit(entry, (current) => ({ ...current, repo: normalized }));
+    return { ok: true, repo: saved?.repo ?? normalized };
+  }
+
   function branch() {
     return config.branch || 'main';
   }
@@ -132,7 +155,7 @@ export function apply(ctx, config) {
 
   // --- service methods ---
   async function push({ repo: repoOverride, scope: scopeOverride } = {}) {
-    const targetRepo = repoOverride || repo();
+    const targetRepo = normalizeRepo(repoOverride || repo());
     const token = await readToken();
     if (!targetRepo) throw new Error('No repository configured. Set owner/name in the plugin config.');
     if (!token) throw new Error('Not logged in to GitHub. Sign in first.');
@@ -149,7 +172,7 @@ export function apply(ctx, config) {
   }
 
   async function pull({ repo: repoOverride } = {}) {
-    const targetRepo = repoOverride || repo();
+    const targetRepo = normalizeRepo(repoOverride || repo());
     const token = await readToken();
     if (!targetRepo) throw new Error('No repository configured.');
     if (!token) throw new Error('Not logged in to GitHub. Sign in first.');
@@ -205,7 +228,7 @@ export function apply(ctx, config) {
       const pluginManager = ctx.get('pluginManager');
       const results = [];
       try {
-        const targetRepo = repoOverride || repo();
+        const targetRepo = normalizeRepo(repoOverride || repo());
         const token = await readToken();
         if (!targetRepo) throw new Error('No repository configured.');
         if (!token) throw new Error('Not logged in to GitHub. Sign in first.');
@@ -305,7 +328,7 @@ export function apply(ctx, config) {
   }
 
   // Register the service under a stable key (used by the agent tool).
-  ctx.provide('pluginSync', { push, pull, status, login, loginStatus, readToken, saveToken, clearToken, importToken, repo, branch, clientId, pullStart, pullStatus });
+  ctx.provide('pluginSync', { push, pull, status, login, loginStatus, readToken, saveToken, clearToken, importToken, repo, branch, clientId, pullStart, pullStatus, saveRepo });
 
   // Read a size-capped JSON body from an HTTP request ({} when absent/GET).
   function readJsonBody(request) {
@@ -354,13 +377,14 @@ export function apply(ctx, config) {
 
     const dispose = [];
     dispose.push(webServer.register({ kind: 'exact', path: '/plugin-sync/api/push', handler: makeHandler(push) }));
-    dispose.push(webServer.register({ kind: 'exact', path: '/plugin-sync/api/pull', handler: makeHandler(pull) }));
+    dispose.push(webServer.register({ kind: 'exact', path: '/plugin-sync/api/pull', handler: makeHandler(pullStart) }));
     dispose.push(webServer.register({ kind: 'exact', path: '/plugin-sync/api/pull-start', handler: makeHandler(pullStart) }));
     dispose.push(webServer.register({ kind: 'exact', path: '/plugin-sync/api/pull-status', handler: makeHandler(() => pullStatus(), { body: false }) }));
     dispose.push(webServer.register({ kind: 'exact', path: '/plugin-sync/api/status', handler: makeHandler(status) }));
     dispose.push(webServer.register({ kind: 'exact', path: '/plugin-sync/api/login', handler: makeHandler(login) }));
     dispose.push(webServer.register({ kind: 'exact', path: '/plugin-sync/api/login-status', handler: makeHandler(() => loginStatus(), { body: false }) }));
     dispose.push(webServer.register({ kind: 'exact', path: '/plugin-sync/api/import-token', handler: makeHandler(importToken) }));
+    dispose.push(webServer.register({ kind: 'exact', path: '/plugin-sync/api/save-repo', handler: makeHandler(saveRepo) }));
     return () => dispose.forEach((d) => typeof d === 'function' && d());
   });
 
@@ -371,8 +395,8 @@ export function apply(ctx, config) {
     parameters: {
       type: 'object',
       properties: {
-        action: { type: 'string', enum: ['push', 'pull', 'status', 'login'], description: 'Which operation to run. login starts the GitHub device flow; push uploads the manifest; pull installs plugins from the repository manifest; status lists what push would include.' },
-        repo: { type: 'string', description: 'GitHub repository as owner/name (overrides config).' },
+        action: { type: 'string', enum: ['push', 'pull', 'status', 'login', 'save-repo'], description: 'Which operation to run. login starts the GitHub device flow; push uploads the manifest; pull installs plugins from the repository manifest; status lists what push would include; save-repo persists a repository to the plugin config.' },
+        repo: { type: 'string', description: 'GitHub repository as owner/name (overrides config). For save-repo, the repository to persist.' },
         scope: { type: 'string', enum: ['third-party', 'all'], description: 'Optional override for this push: "third-party" uploads only third-party plugins (default), "all" uploads every installed bundle.' },
       },
       required: ['action'],
@@ -388,6 +412,7 @@ export function apply(ctx, config) {
       if (action === 'push') return push({ repo: repoOverride, scope: scopeOverride });
       if (action === 'pull') return pullStart({ repo: repoOverride });
       if (action === 'login') return login();
+      if (action === 'save-repo') return saveRepo({ repo: repoOverride });
       return status();
     },
   });
