@@ -1,7 +1,6 @@
 {
   "name": "dsh-plugin-sync-github",
   "version": "1.0.0",
-  "private": true,
   "description": "Synchronize installed DSH plugins across machines via a GitHub repository. · 通过 GitHub 仓库在多台机器间同步已安装的 DSH 插件。",
   "license": "MIT",
   "repository": {
