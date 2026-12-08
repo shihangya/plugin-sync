@@ -322,6 +322,7 @@ export function apply(ctx, config) {
     return bundles.filter((b) => {
       if (b.official === true) return false;
       if (/^@local\//.test(b.name)) return false;
+      if (b.name === 'dsh-plugin-sync-github') return false;
       if (/^@deepseek-ai\/dsh-/.test(b.name)) return false;
       return true;
     });
