@@ -1,5 +1,5 @@
 window.__ModuleLoader__.load({
-  id: '@local/plugin-sync',
+  id: 'dsh-plugin-sync-github',
   factory(require) {
     const React = require('react');
     const h = React.createElement;
@@ -386,7 +386,7 @@ window.__ModuleLoader__.load({
 
         ctx.slots.inject('plugins.bundle.config', () => ctx.slots.register({
           name: 'plugins.bundle.config',
-          key: '@local/plugin-sync',
+          key: 'dsh-plugin-sync-github',
           locale: NS,
           inject: () => ({ t }),
         }, (ownerProps = {}) => (ownerProps.view === 'summary'
